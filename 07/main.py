@@ -1,47 +1,30 @@
-with open("input.txt") as f:
-    inst = f.read().splitlines()
+import re, numpy as np
 
-cords = {}
-for line in inst[:]:
-    if line.find("is at") > 0:
-        a, b = line.split(" is at ")
-        x, y = b.split(',')
-        cords[a] = [float(x), float(y)]
-        inst.remove(line)
+lines = open("input.txt").read().splitlines()
+s = set()
+for l in lines:
+    for w in re.findall(r'\b[A-Z]+\b', l):
+        s.add(w)
+names = sorted(s)
+idx = {}
+for i, n in enumerate(names):
+    idx[n] = i
+A, b = [], []
 
-while inst and not ("SHOVEL" in cords and "X" in cords):
-    progress = False
-    for line in inst[:]:
-        if line.find("is between") > 0:
-            a, b = line.split(" is between ")
-            p, q = b.split(" and ")
-            if p in cords and q in cords and a not in cords:
-                cords[a] = [(cords[p][0] + cords[q][0] )/2, (cords[p][1] + cords[q][1] )/2]
-                inst.remove(line)
-                progress = True
-            elif a in cords and q in cords and p not in cords:
-                cords[p] = [2* cords[a][0] - cords[q][0], 2* cords[a][1] - cords[q][1]]
-                inst.remove(line)
-                progress = True
-            elif p in cords and a in cords and q not in cords:
-                cords[q] = [2* cords[a][0] - cords[p][0], 2*cords[a][1] - cords[p][1] ]
-                inst.remove(line)
-                progress = True
-        elif line.find("from") > 0:
-            a, b = line.split(" is ")
-            p, q = b.split(" from ")
-            x, y = p.split(",")
-            dx, dy = float(x), float(y)
-            if q in cords and a not in cords:
-                cords[a] = [cords[q][0] + dx, cords[q][1] + dy]
-                inst.remove(line)
-                progress = True
-            elif a in cords and q not in cords:
-                cords[q] = [cords[a][0] - dx, cords[a][1] - dy]
-                inst.remove(line)
-                progress = True
-    if not progress:
-        break
+def eq(terms, x, y):
+    row = np.zeros(len(names))
+    for n, c in terms:
+        row[idx[n]] += c
+    A.append(row); b.append((x, y))
 
-print(*cords['SHOVEL'])
-# TODO: part 2 - print(cords['X'])
+for l in lines:
+    if m := re.fullmatch(r'(\w+) is at (-?\d+),(-?\d+)', l):
+        eq([(m[1], 1)], int(m[2]), int(m[3]))
+    elif m := re.fullmatch(r'(\w+) is ([+-]\d+),([+-]\d+) from (\w+)', l):
+        eq([(m[1], 1), (m[4], -1)], int(m[2]), int(m[3]))
+    elif m := re.fullmatch(r'(\w+) is between (\w+) and (\w+)', l):
+        eq([(m[1], 2), (m[2], -1), (m[3], -1)], 0, 0)
+
+sol = np.linalg.lstsq(np.array(A), np.array(b, float))[0]
+print(*np.round(sol[idx['SHOVEL']]).astype(int))   # część 1
+print(*np.round(sol[idx['X']]).astype(int))        # część 2
